@@ -7,6 +7,7 @@ import pytest
 from unit_converter.application.conversion_service import convert_to_all_targets
 from unit_converter.application.parser import parse_input
 from unit_converter.domain.registry import UnitRegistry
+from unit_converter.infrastructure.formatters.csv_fmt import CsvFormatter
 from unit_converter.infrastructure.formatters.json_fmt import JsonFormatter
 
 
@@ -31,10 +32,20 @@ def test_t_fmt_01_json_output_schema(default_units_per_meter):
 
 
 def test_t_fmt_02_csv_output_header_and_rows(default_units_per_meter):
+    registry = UnitRegistry(default_units_per_meter)
+
     # Given: meter:2.5, format=csv
     # When: convert_to_all_targets → CsvFormatter.format
     # Then: §5.2 CSV 헤더·행 (source_unit,source_value,target_unit,target_value)
-    pytest.fail("RED: T-FMT-02 — 구현 없음, 의도적 실패")
+    parsed = parse_input("meter:2.5", registry)
+    result = convert_to_all_targets(parsed, registry)
+    output = CsvFormatter().format(result)
+
+    assert output == (
+        "source_unit,source_value,target_unit,target_value\n"
+        "meter,2.5,feet,8.2\n"
+        "meter,2.5,yard,2.7"
+    )
 
 
 def test_t_fmt_03_table_output_columns_and_rows(default_units_per_meter):
