@@ -521,6 +521,53 @@ def load_registry(path: str) -> UnitRegistry: ...
 | T-FMT-02 | Green | `--format csv` | §5.2 CSV 헤더·행 |
 | T-FMT-03 | Green | `--format table` | 표 열·행 존재 |
 
+### 9.4 Dual-Track TDD
+
+ARRR에서 **Ask=RED** 단계의 Track·Layer·경로 SSOT. 상세 TC는 §9.1~9.3, 구현 매핑은 §8.
+
+| Track | Layer | Test ID | Mock 규칙 | 테스트 경로 | Activities |
+|-------|-------|---------|-----------|-------------|------------|
+| **B — Logic** | domain | `T-CNV-*` | Domain Mock **금지** — `UnitRegistry`·`convert()` 실객체 | `tests/test_conversion.py` | 2~3 |
+| **A — Validation** | application | `T-VAL-*` | — `parse_input()` 직접 호출 | `tests/test_validation.py` | 2~3 |
+| **B — Boundary** | infrastructure | `T-CFG-*`, `T-FMT-*` | 파일 I/O fixture (`units_json_path`) | `tests/test_config.py`, `tests/test_formatters.py` | 4 |
+| **A — Registration** | application | `T-REG-01` | — `parse_registration()` + `registry.register` | `tests/test_registration.py` | 4 |
+
+**픽스처 SSOT:** `tests/conftest.py` — `default_units_per_meter`, `units_json_path`, `project_units_json_path`
+
+**RED 스켈레톤 규칙:**
+
+| 규칙 | 내용 |
+|------|------|
+| 범위 | `tests/`만 수정 |
+| Then | `pytest.fail("RED: {Test ID} — 구현 없음, 의도적 실패")` 한 줄 |
+| 주석 | Given / When / Then (AAA) |
+| 금지 | `assert` · `skip` · `xfail` · 통과 더미 · GREEN 선행 구현 |
+
+**GREEN 진입 순서 (권장):** Track A `T-VAL-01` 또는 Track B `T-CNV-01` → 나머지 Phase A → Phase B.
+
+### 9.5 Track B RED 설계 (Logic · Boundary)
+
+| Test ID | 대상 API | Given → Then | Invariant / Rule | Expected RED |
+|---------|----------|--------------|------------------|--------------|
+| T-CNV-01 | `convert_to_all_targets()` + `TextFormatter` | `meter:2.5` → feet≈8.2, yard≈2.7, meter 행 없음 | O1, O2, AC1~AC2 | `pytest.fail` |
+| T-CNV-02 | `convert()` | `feet:3.28084` → meter≈1.0 | NFR4 meter 경유 | `pytest.fail` |
+| T-CNV-03 | `convert()` | `yard:1.09361` → meter≈1.0 | NFR4 meter 경유 | `pytest.fail` |
+| T-CNV-04 | `convert()` | feet → yard | README 상수(3.28084, 1.09361) 일치 | `pytest.fail` |
+| T-CFG-01 | `load_registry()` + `convert_to_all_targets()` | `units.json` 로드 → T-CNV-01과 동일 | NFR3 SSOT | `pytest.fail` |
+| T-FMT-01 | `JsonFormatter.format()` | `meter:2.5`, json | §5.2 JSON 스키마 | `pytest.fail` |
+| T-FMT-02 | `CsvFormatter.format()` | `meter:2.5`, csv | §5.2 CSV 헤더·행 | `pytest.fail` |
+| T-FMT-03 | `TableFormatter.format()` | `meter:2.5`, table | Source \| Target \| Value 열 | `pytest.fail` |
+
+### 9.6 Track A RED 설계 (Validation · Registration)
+
+| Test ID | 대상 API | Given → Then | Invariant / Rule | Expected RED |
+|---------|----------|--------------|------------------|--------------|
+| T-VAL-01 | `parse_input()` | `meter` (`:` 없음) → `ValidationError` | V1 | `pytest.fail` |
+| T-VAL-02 | `parse_input()` | `meter:abc` → `ValidationError` | V2 | `pytest.fail` |
+| T-VAL-03 | `parse_input()` | `meter:-1` → `ValidationError` | V3 | `pytest.fail` |
+| T-VAL-04 | `parse_input()` | `mile:1` → `ValidationError` | V4 | `pytest.fail` |
+| T-REG-01 | `parse_registration()` + `register()` | `1 cubit = 0.4572 meter` 등록 후 `cubit:1` → meter≈0.4572 | V5, NFR14 | `pytest.fail` |
+
 ---
 
 ## 10. Activities 타임박스 (6시간)
