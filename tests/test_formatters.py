@@ -1,13 +1,33 @@
 """Track B (Boundary) — 출력 포맷 TC. PRD §9.3 T-FMT-01~03, §5.2."""
 
+import json
+
 import pytest
+
+from unit_converter.application.conversion_service import convert_to_all_targets
+from unit_converter.application.parser import parse_input
+from unit_converter.domain.registry import UnitRegistry
+from unit_converter.infrastructure.formatters.json_fmt import JsonFormatter
 
 
 def test_t_fmt_01_json_output_schema(default_units_per_meter):
+    registry = UnitRegistry(default_units_per_meter)
+
     # Given: meter:2.5, format=json
     # When: convert_to_all_targets → JsonFormatter.format
     # Then: §5.2 JSON 스키마 (source + conversions[], meter 행 없음)
-    pytest.fail("RED: T-FMT-01 — 구현 없음, 의도적 실패")
+    parsed = parse_input("meter:2.5", registry)
+    result = convert_to_all_targets(parsed, registry)
+    output = JsonFormatter().format(result)
+    data = json.loads(output)
+
+    assert data == {
+        "source": {"unit": "meter", "value": 2.5},
+        "conversions": [
+            {"unit": "feet", "value": 8.2},
+            {"unit": "yard", "value": 2.7},
+        ],
+    }
 
 
 def test_t_fmt_02_csv_output_header_and_rows(default_units_per_meter):
