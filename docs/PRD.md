@@ -3,7 +3,7 @@
 | 항목 | 내용 |
 |------|------|
 | 프로젝트 | UnitConverter_15 |
-| 버전 | 0.1 (초안) |
+| 버전 | 0.2 (아키텍처·NFR 보강) |
 | 생성일 | 2026-06-11 |
 | 근거 | [README.md](../README.md), 레거시 [UnitConverter.py](../UnitConverter.py) 분석 |
 | 세션 | **세션 1~2** — 기본·품질 요구 · TC · 추가 요구 (6시간 Activities) |
@@ -161,6 +161,27 @@ def format_results(result: ConversionResult, fmt: OutputFormat = "text") -> str:
 | 복수 기준 단위 (feet-base 등) | meter-base SSOT |
 | i18n / 다국어 단위명 | v0.2 |
 
+### 4.4 비기능 요구사항 (NFR)
+
+PRD 본문에서 **품질·설계·도메인 규칙·AC**로 분산된 비기능 요구를 SSOT로 정리한다.
+
+| ID | 분류 | 요구사항 | 근거 | 담당 (§8.1) |
+|----|------|----------|------|-------------|
+| NFR1 | 설계 | **OCP** — 단위·출력 포맷 추가 시 기존 변환·서비스 로직 수정 없음 | F4, AC5 | `registry.py`, `formatters/` |
+| NFR2 | 설계 | **SRP** — 파싱·변환·오케스트레이션·설정·출력·CLI 역할 분리 | F5, AC6 | 전 패키지 계층 |
+| NFR3 | 데이터 | **SSOT** — 변환 비율은 Registry 또는 설정 파일 단일 출처 | §3.1, §8 | `config/units.json`, `registry.py` |
+| NFR4 | 도메인 | 파생 비율은 **meter 경유**만 사용 (직접 상수 중복 금지) | §3.1 | `converter.py` |
+| NFR5 | 검증 | 입력 규칙 V1~V4 준수 및 명확한 오류 메시지 | §3.2, AC4 | `parser.py`, `exceptions.py` |
+| NFR6 | 검증 | 동적 등록 입력 규칙 V5 준수 | §3.2 | `registration_parser.py` |
+| NFR7 | 출력 | 입력 단위와 동일 target 행 제외 (O1) | §3.3, AC2 | `conversion_service.py` |
+| NFR8 | 출력 | 텍스트 출력 소수 **1자리 반올림** (O2); 내부 계산은 float | §3.3, AC1, §11 | `formatters/text.py` |
+| NFR9 | 출력 | JSON/CSV/표 스키마 §5.2 준수 (O3) | §5.2, AC10 | `formatters/json_fmt.py` 등 |
+| NFR10 | UX | 사용자가 이해 가능한 오류 메시지 | §5.2 | `exceptions.py`, CLI |
+| NFR11 | 품질 | **pytest** Green — 변환·검증·Phase B TC | AC7, §9 | `tests/` |
+| NFR12 | 실행 | CLI 단일 진입점; `main()`은 조립만 | §2, README | `UnitConverter.py` |
+| NFR13 | 범위 | v0.1 범위 준수 (GUI/API/타 물리량 제외) | §4.3 | — |
+| NFR14 | 상태 | 동적 등록은 **메모리만** (세션 간 비영속) | §11 | `UnitRegistry` |
+
 ---
 
 ## 5. 입출력 명세
@@ -253,8 +274,8 @@ meter,2.5,yard,2.7
 
 | 스멜 | 레거시 상태 | PRD 대응 |
 |------|-------------|----------|
-| God Function | `main()`에 파싱·검증·변환·출력 집중 | F5, §8 |
-| OCP 위반 | 단위 추가 시 분기(16–24) + 출력(27–32) 동시 수정 | F4, AC5 |
+| God Function | `main()`에 파싱·검증·변환·출력 집중 | F5, §8.2 |
+| OCP 위반 | 단위 추가 시 분기(16–24) + 출력(27–32) 동시 수정 | F4, §8.3, AC5 |
 | 매직 넘버 | `3.28084`, `1.09361` 하드코딩 | F8, §3.1 |
 | 변환 로직 중복 | meter 환산 ↔ 재곱 이중 표현 | F2, Entity SSOT |
 | 테스트 부재 | `tests/` 없음 | F6–F7, F11, §9 |
@@ -285,18 +306,188 @@ meter,2.5,yard,2.7
 
 ## 8. 아키텍처 매핑 (Activities · SOLID)
 
-| 계층 | PRD 대응 | 산출물 (예) |
+### 8.1 제안 패키지 구조
+
+OCP/SRP를 만족하는 Python 패키지 레이아웃. `python UnitConverter.py` 실행을 유지하며, 도메인 로직은 `unit_converter/` 패키지에 둔다.
+
+```text
+UnitConverter_15/
+├── UnitConverter.py              # CLI 진입점 (얇은 main, 조립만) — NFR12
+├── config/
+│   └── units.json                # Phase B: 비율 SSOT — F8, NFR3
+├── unit_converter/
+│   ├── __init__.py
+│   ├── exceptions.py             # ValidationError, ConfigError — NFR5, NFR10
+│   │
+│   ├── domain/                   # Entity — 변환 도메인 (변경 최소)
+│   │   ├── __init__.py
+│   │   ├── models.py             # ParsedInput, ConversionResult, OutputFormat
+│   │   ├── registry.py           # UnitRegistry — OCP 핵심 — F4, NFR1
+│   │   └── converter.py          # convert() — meter 경유 — F2, NFR4
+│   │
+│   ├── application/              # Control — 유스케이스 조합
+│   │   ├── __init__.py
+│   │   ├── parser.py             # InputParser — F1, V1~V4
+│   │   ├── registration_parser.py # "1 cubit = 0.4572 meter" — F9, V5
+│   │   └── conversion_service.py   # 전체 target 변환, O1 — F3
+│   │
+│   └── infrastructure/           # Boundary — I/O·설정
+│       ├── __init__.py
+│       ├── config_loader.py      # JSON/YAML → Registry — F8
+│       └── formatters/             # Strategy — 출력 포맷 OCP — F10
+│           ├── __init__.py
+│           ├── base.py             # OutputFormatter Protocol/ABC
+│           ├── text.py             # O1, O2 — NFR7, NFR8
+│           ├── json_fmt.py
+│           ├── csv_fmt.py
+│           └── table.py
+│
+└── tests/
+    ├── test_conversion.py        # F6, T-CNV-*
+    ├── test_validation.py        # F7, T-VAL-*
+    ├── test_config.py            # F11, T-CFG-01
+    ├── test_registration.py      # F11, T-REG-01
+    └── test_formatters.py        # F11, T-FMT-*
+```
+
+**계층 요약:**
+
+| 계층 | PRD 대응 | 핵심 산출물 |
 |------|----------|-------------|
 | **Entity** | §3.1, F2 | `UnitRegistry`, `convert()` |
-| **Control** | F1, F3 | `InputParser`, `ConversionService` |
-| **Boundary** | F8, F10, CLI | `ConfigLoader`, `OutputFormatter`, `UnitConverter.py` (진입점) |
-| **Test Loop** | §9 | `tests/test_conversion.py`, `tests/test_validation.py` |
+| **Control** | F1, F3, F9 | `InputParser`, `ConversionService`, `registration_parser` |
+| **Boundary** | F8, F10, CLI | `ConfigLoader`, `formatters/*`, `UnitConverter.py` |
+| **Test Loop** | §9, F6~F7, F11 | `tests/test_*.py` |
 
-**설계 원칙:**
+### 8.2 SRP — 모듈별 단일 책임
 
-- **OCP:** `UnitRegistry.register(name, ratio_to_meter)` — 새 단위는 등록만.
-- **SRP:** Parser / Validator / Converter / Formatter / ConfigLoader 분리.
-- **SSOT:** 변환 상수는 설정 파일 또는 Registry 단일 출처.
+| 모듈 | 단일 책임 | 변경 트리거 |
+|------|-----------|-------------|
+| `parser.py` | `unit:value` 파싱·검증 | V1~V4 |
+| `registration_parser.py` | 동적 등록 문자열 파싱 | V5 |
+| `registry.py` | 단위명 ↔ meter 비율 보관 | 단위 추가·삭제 |
+| `converter.py` | meter 경유 수치 변환 | 변환 알고리즘 |
+| `conversion_service.py` | 입력 → 전체 target 변환 (자기 단위 제외) | 유스케이스 규칙 O1 |
+| `config_loader.py` | 파일 → Registry | JSON/YAML 스키마 |
+| `formatters/*` | `ConversionResult` → 문자열 | 출력 스키마·포맷 |
+| `UnitConverter.py` | CLI·DI·실행 | 진입점·플래그 |
+
+### 8.3 OCP — 확장 포인트
+
+| 확장 대상 | 방식 | 기존 코드 수정 |
+|-----------|------|----------------|
+| 새 단위 | `UnitRegistry.register(name, units_per_meter)` 또는 `config/units.json` | `converter.py`, `formatters/*` **수정 없음** (AC5) |
+| 새 출력 포맷 | `OutputFormatter` 구현 + formatter registry 등록 | 기존 formatter **수정 없음** |
+| 새 설정 소스 | `ConfigLoader` 구현체 추가 | domain 계층 **수정 없음** |
+
+**레거시 대비:** [UnitConverter.py](../UnitConverter.py)의 `if unit == "meter"` 분기·단위별 `print` 반복을 Registry + `convert()` + Formatter Strategy로 대체한다.
+
+**내부 비율 표현 (SSOT):** Registry는 `units_per_meter`(1 meter = ratio units)로 통일한다. 동적 등록 `1 cubit = 0.4572 meter`는 `units_per_meter["cubit"] = 1 / 0.4572`로 변환해 저장한다.
+
+### 8.4 FR → 모듈 매핑
+
+| ID | 요구사항 | 담당 모듈 | API (예) |
+|----|----------|-----------|----------|
+| F1 | `unit:value` 파싱·V1~V4 | `application/parser.py` | `parse_input(raw, registry) -> ParsedInput` |
+| F2 | meter 기준 변환 | `domain/converter.py`, `domain/registry.py` | `convert(value, from, to, registry) -> float` |
+| F3 | 입력 단위 제외 전체 출력 | `application/conversion_service.py`, `formatters/text.py` | `convert_to_all_targets(...) -> ConversionResult` |
+| F4 | OCP | `domain/registry.py`, `formatters/base.py` | 등록·Strategy만으로 확장 |
+| F5 | SRP | 전 패키지 | §8.2 계층 분리 |
+| F6 | 변환 TC | `tests/test_conversion.py` | T-CNV-01~04 |
+| F7 | 검증 TC | `tests/test_validation.py` | T-VAL-01~04 |
+| F8 | JSON/YAML 설정 로드 | `infrastructure/config_loader.py` | `load_registry(path) -> UnitRegistry` |
+| F9 | 런타임 단위 등록 | `registration_parser.py`, `registry.py` | `parse_registration(...)` + `register` |
+| F10 | JSON/CSV/table 출력 | `infrastructure/formatters/*.py` | `--format json\|csv\|table` |
+| F11 | Phase B TC | `tests/test_*.py` | T-CFG/T-REG/T-FMT |
+
+### 8.5 NFR → 모듈·규칙 매핑
+
+| ID | 요구사항 | 담당 |
+|----|----------|------|
+| NFR1 | OCP | `registry.py`, `formatters/` Strategy |
+| NFR2 | SRP | `domain` / `application` / `infrastructure` / CLI |
+| NFR3 | SSOT | `config/units.json` → `UnitRegistry` |
+| NFR4 | meter 경유 변환 | `converter.py` only |
+| NFR5 | V1~V4 | `parser.py`, `exceptions.py` |
+| NFR6 | V5 | `registration_parser.py` |
+| NFR7 | O1 | `conversion_service.py` |
+| NFR8 | O2 | `formatters/text.py` |
+| NFR9 | O3 | `formatters/json_fmt.py`, `csv_fmt.py`, `table.py` |
+| NFR10 | 오류 메시지 | `exceptions.py`, CLI catch |
+| NFR11 | pytest | `tests/` |
+| NFR12 | 얇은 CLI | `UnitConverter.py` |
+| NFR14 | 메모리 등록 | `UnitRegistry` in-process |
+
+**도메인 Rule → 모듈:**
+
+| Rule | 모듈 |
+|------|------|
+| V1~V4 | `parser.py` |
+| V5 | `registration_parser.py` |
+| O1 | `conversion_service.py` |
+| O2 | `formatters/text.py` |
+| O3 | `formatters/*` |
+
+**AC → FR/NFR 교차:**
+
+| AC | 검증 대상 | FR / NFR |
+|----|-----------|----------|
+| AC1~AC3 | 변환 정확성 | F2, F3, NFR4, NFR8 |
+| AC4 | 오류 처리 | F1, NFR5 |
+| AC5 | OCP | F4, NFR1 |
+| AC6 | SRP | F5, NFR2 |
+| AC7 | 테스트 | F6, F7, NFR11 |
+| AC8~AC10 | Phase B | F8~F11, NFR3, NFR9 |
+
+### 8.6 데이터 흐름
+
+```text
+CLI (UnitConverter.py)
+  → InputParser.parse("meter:2.5")
+  → ConversionService.convert_to_all_targets(parsed, registry)
+       └─ loop target ≠ source: converter.convert(v, from, to, registry)
+  → OutputFormatter.format(result)   # text | json | csv | table
+  → stdout
+```
+
+**Phase B 등록 흐름:** 입력이 `1 cubit = 0.4572 meter` 형식이면 `registration_parser` → `registry.register` → 이후 변환에 포함.
+
+### 8.7 핵심 인터페이스 (구현 SSOT)
+
+§4.1 Command 예시를 패키지 경로에 대응시킨 시그니처:
+
+```python
+# domain/registry.py — OCP 확장점
+class UnitRegistry:
+    def register(self, name: str, units_per_meter: float) -> None: ...
+    def get_units_per_meter(self, name: str) -> float: ...
+    def all_units(self) -> list[str]: ...
+
+# domain/converter.py — F2
+def convert(value: float, from_unit: str, to_unit: str, registry: UnitRegistry) -> float: ...
+
+# application/parser.py — F1
+def parse_input(raw: str, registry: UnitRegistry) -> ParsedInput: ...
+
+# application/conversion_service.py — F3
+def convert_to_all_targets(parsed: ParsedInput, registry: UnitRegistry) -> ConversionResult: ...
+
+# infrastructure/formatters/base.py — F10
+class OutputFormatter(Protocol):
+    def format(self, result: ConversionResult) -> str: ...
+
+# infrastructure/config_loader.py — F8
+def load_registry(path: str) -> UnitRegistry: ...
+```
+
+`UnitConverter.py`는 위 컴포넌트를 **조립**만 한다 (로드 Registry → parse → convert_all → format → print).
+
+### 8.8 Phase별 구현 순서
+
+| 단계 | 패키지 작업 | FR / NFR |
+|------|-------------|----------|
+| **Phase A** | `domain/*`, `parser`, `text` formatter, `ConversionService`, tests | F1~F7, NFR1~2, NFR4~8, NFR10~12 |
+| **Phase B** | `config_loader`, `registration_parser`, json/csv/table formatters, tests | F8~F11, NFR3, NFR6, NFR9, NFR14 |
 
 ---
 
@@ -337,9 +528,9 @@ meter,2.5,yard,2.7
 | 단계 | 시간 | PRD 대응 | 완료 기준 |
 |------|------|----------|-----------|
 | 1. 레거시·요구 분석 | 0.5h | §7 | 갭·스멜 목록 정리 |
-| 2. 기본 + 품질 구현 | 2h | §4.1, F4~F5 | AC1~AC6 (코드) |
+| 2. 기본 + 품질 구현 | 2h | §4.1, §8.1~8.3, F4~F5 | AC1~AC6 (코드) |
 | 3. TC 구현 | 0.5h | §9.1~9.2 | AC7 Green |
-| 4. 추가 요구 + TC | 2h | §4.2, §9.3 | AC8~AC10 |
+| 4. 추가 요구 + TC | 2h | §4.2, §8.8, §9.3 | AC8~AC10 |
 | 5. 회고·발표 | 1h | §7.3 | 달성도·AI·TC·리팩터링 회고 |
 
 ---
@@ -366,4 +557,4 @@ meter,2.5,yard,2.7
 
 ---
 
-*PRD v0.1 — UnitConverter 레거시 갭 분석 · README 요구 · MagicSquare PRD 형식 통합.*
+*PRD v0.2 — UnitConverter 레거시 갭 분석 · README 요구 · OCP/SRP 패키지 구조 · FR/NFR 매핑.*
