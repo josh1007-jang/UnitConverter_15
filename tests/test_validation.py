@@ -18,10 +18,13 @@ def test_t_val_01_missing_colon_raises_format_error(default_units_per_meter):
 
 
 def test_t_val_02_non_numeric_value_raises(default_units_per_meter):
+    registry = UnitRegistry(default_units_per_meter)
+
     # Given: raw input "meter:abc"
     # When: parse_input("meter:abc", registry)
     # Then: ValidationError — 숫자 오류 (V2)
-    pytest.fail("RED: T-VAL-02 — 구현 없음, 의도적 실패")
+    with pytest.raises(ValidationError):
+        parse_input("meter:abc", registry)
 
 
 def test_t_val_03_negative_value_raises(default_units_per_meter):
