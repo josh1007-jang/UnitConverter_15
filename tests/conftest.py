@@ -23,6 +23,23 @@ def default_units_per_meter():
     return dict(DEFAULT_UNITS_PER_METER)
 
 
+DEFAULT_UNITS_YAML = """\
+base_unit: meter
+units:
+  meter: 1.0
+  feet: 3.28084
+  yard: 1.09361
+"""
+
+
+@pytest.fixture
+def units_yaml_path(tmp_path):
+    """Track B — T-CFG-02용 YAML 설정 파일 경로 (Phase B, AC8)."""
+    path = tmp_path / "units.yaml"
+    path.write_text(DEFAULT_UNITS_YAML, encoding="utf-8")
+    return path
+
+
 @pytest.fixture
 def units_json_path(tmp_path):
     """Track B — T-CFG-01용 설정 파일 경로 (Phase B)."""
