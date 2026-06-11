@@ -28,10 +28,13 @@ def test_t_val_02_non_numeric_value_raises(default_units_per_meter):
 
 
 def test_t_val_03_negative_value_raises(default_units_per_meter):
+    registry = UnitRegistry(default_units_per_meter)
+
     # Given: raw input "meter:-1"
     # When: parse_input("meter:-1", registry)
     # Then: ValidationError — 음수 오류 (V3)
-    pytest.fail("RED: T-VAL-03 — 구현 없음, 의도적 실패")
+    with pytest.raises(ValidationError):
+        parse_input("meter:-1", registry)
 
 
 def test_t_val_04_unknown_unit_raises(default_units_per_meter):

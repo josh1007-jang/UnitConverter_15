@@ -9,6 +9,9 @@ def parse_input(raw: str, registry: UnitRegistry):
     unit, value_str = raw.split(":", 1)
 
     try:
-        float(value_str)
+        value = float(value_str)
     except ValueError:
         raise ValidationError(f"Invalid number: {value_str}")
+
+    if value < 0:
+        raise ValidationError("Value must be 0 or greater")
