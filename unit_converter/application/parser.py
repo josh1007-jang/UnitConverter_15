@@ -1,8 +1,9 @@
+from unit_converter.domain.models import ParsedInput
 from unit_converter.domain.registry import UnitRegistry
 from unit_converter.exceptions import ValidationError
 
 
-def parse_input(raw: str, registry: UnitRegistry):
+def parse_input(raw: str, registry: UnitRegistry) -> ParsedInput:
     if ":" not in raw:
         raise ValidationError("Invalid format. Use unit:value (ex: meter:2.5)")
 
@@ -18,3 +19,5 @@ def parse_input(raw: str, registry: UnitRegistry):
 
     if not registry.has_unit(unit):
         raise ValidationError(f"Unknown unit: {unit}")
+
+    return ParsedInput(unit=unit, value=value)
