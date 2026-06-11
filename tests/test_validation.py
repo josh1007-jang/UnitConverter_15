@@ -2,7 +2,7 @@
 
 import pytest
 
-from unit_converter.application.parser import parse_input
+from unit_converter.application.input_parser import parse_input
 from unit_converter.domain.registry import UnitRegistry
 from unit_converter.exceptions import ValidationError
 

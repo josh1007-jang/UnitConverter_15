@@ -2,7 +2,7 @@ import argparse
 from pathlib import Path
 
 from unit_converter.application.conversion_service import convert_to_all_targets
-from unit_converter.application.parser import parse_input
+from unit_converter.application.input_parser import parse_input
 from unit_converter.application.registration_parser import parse_registration
 from unit_converter.exceptions import ValidationError
 from unit_converter.infrastructure.config_loader import load_registry
