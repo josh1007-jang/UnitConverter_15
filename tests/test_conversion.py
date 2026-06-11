@@ -4,6 +4,7 @@ import pytest
 
 from unit_converter.application.conversion_service import convert_to_all_targets
 from unit_converter.application.parser import parse_input
+from unit_converter.domain.converter import convert
 from unit_converter.domain.registry import UnitRegistry
 from unit_converter.infrastructure.formatters.text import TextFormatter
 
@@ -26,10 +27,13 @@ def test_t_cnv_01_meter_to_feet_yard_rounded_excludes_source(default_units_per_m
 
 
 def test_t_cnv_02_feet_to_meter(default_units_per_meter):
+    registry = UnitRegistry(default_units_per_meter)
+
     # Given: feet:3.28084, default registry
     # When: convert(3.28084, "feet", "meter", registry)
     # Then: meter≈1.0 (허용 오차 내)
-    pytest.fail("RED: T-CNV-02 — 구현 없음, 의도적 실패")
+    result = convert(3.28084, "feet", "meter", registry)
+    assert result == pytest.approx(1.0)
 
 
 def test_t_cnv_03_yard_to_meter(default_units_per_meter):
