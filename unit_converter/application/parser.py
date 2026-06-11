@@ -15,3 +15,6 @@ def parse_input(raw: str, registry: UnitRegistry):
 
     if value < 0:
         raise ValidationError("Value must be 0 or greater")
+
+    if not registry.has_unit(unit):
+        raise ValidationError(f"Unknown unit: {unit}")

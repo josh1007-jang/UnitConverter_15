@@ -38,7 +38,10 @@ def test_t_val_03_negative_value_raises(default_units_per_meter):
 
 
 def test_t_val_04_unknown_unit_raises(default_units_per_meter):
+    registry = UnitRegistry(default_units_per_meter)
+
     # Given: raw input "mile:1"
     # When: parse_input("mile:1", registry)
     # Then: ValidationError — unknown unit (V4)
-    pytest.fail("RED: T-VAL-04 — 구현 없음, 의도적 실패")
+    with pytest.raises(ValidationError):
+        parse_input("mile:1", registry)
