@@ -37,10 +37,13 @@ def test_t_cnv_02_feet_to_meter(default_units_per_meter):
 
 
 def test_t_cnv_03_yard_to_meter(default_units_per_meter):
+    registry = UnitRegistry(default_units_per_meter)
+
     # Given: yard:1.09361, default registry
     # When: convert(1.09361, "yard", "meter", registry)
     # Then: meter≈1.0 (허용 오차 내)
-    pytest.fail("RED: T-CNV-03 — 구현 없음, 의도적 실패")
+    result = convert(1.09361, "yard", "meter", registry)
+    assert result == pytest.approx(1.0)
 
 
 def test_t_cnv_04_feet_to_yard_via_meter(default_units_per_meter):
