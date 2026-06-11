@@ -63,6 +63,51 @@ deactivate
 - **출력 포맷 선택 기능** 
    - JSON / CSV / 표 형태 출력
 
+### Dual-Track TDD
+
+| 포함 | 설명 |
+|------|------|
+| **ARRR** | Ask=RED → Respond=GREEN → Refine=REFACTOR → Repeat |
+| **Track B (Logic)** | domain·infrastructure — 변환·설정·포맷 (`T-CNV-*`, `T-CFG-*`, `T-FMT-*`) |
+| **Track A (Validation)** | application — 입력 검증·동적 등록 (`T-VAL-*`, `T-REG-01`) |
+| **SSOT** | [docs/PRD.md](docs/PRD.md) §9.4~9.6 · `tests/conftest.py` |
+
+#### Dual-Track
+
+| Track | Layer | Test ID | Mock | 테스트 경로 | Phase |
+|-------|-------|---------|------|-------------|-------|
+| **B — Logic** | domain | `T-CNV-*` | Domain Mock **금지** | `tests/test_conversion.py` | A |
+| **A — Validation** | application | `T-VAL-*` | — | `tests/test_validation.py` | A |
+| **B — Boundary** | infrastructure | `T-CFG-*`, `T-FMT-*` | 파일 I/O fixture (`units_json_path`) | `tests/test_config.py`, `tests/test_formatters.py` | B |
+| **A — Registration** | application | `T-REG-01` | — | `tests/test_registration.py` | B |
+
+| 제외 (의도적) | 이유 |
+|---------------|------|
+| OCP / SRP 구조 검증 | 설계·코드 리뷰·AC5~AC6 (행동 TC 아님) |
+| CLI E2E 자동화 | v0.1은 도메인·유스케이스 단위 pytest |
+
+#### 픽스처 SSOT (`tests/conftest.py`)
+
+| 픽스처 | 용도 |
+|--------|------|
+| `default_units_per_meter` | 1 meter = `{meter:1.0, feet:3.28084, yard:1.09361}` |
+| `units_json_path` | Phase B — 임시 `units.json` (T-CFG-01) |
+| `project_units_json_path` | `config/units.json` (GREEN 시 생성) |
+
+#### RED / GREEN 규칙
+
+| Phase | 허용 | 금지 |
+|-------|------|------|
+| **RED** | `tests/`만 · Given/When/Then 주석 · `pytest.fail` | `assert` · `skip` · `xfail` · `unit_converter/` 구현 |
+| **GREEN** | `pytest.fail` → 실제 `assert` · 최소 구현 | 테스트 약화·범위 밖 리팩터 |
+
+```bash
+# RED 확인 (전부 FAIL이 정상)
+python -m pytest tests/ -v
+```
+
+상세 RED 설계표·API 매핑은 [docs/PRD.md §9.4~9.6](docs/PRD.md) 참고.
+
 
 ## 생성형AI를 활용한 Activities (6 시간)
 
